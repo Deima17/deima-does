@@ -144,7 +144,8 @@ function pillSettings() {
       </div>
       ${ps ? `<label class="check-line"><input type="checkbox" name="skip" ${s.pill.skipBreaks[ps] ? 'checked' : ''}> Skip the break after this pack (start the next pack right away)</label>` : ''}
       <label class="check-line"><input type="checkbox" name="pillOn" ${s.settings.pillOn ? 'checked' : ''}> Daily reminder notification</label>
-      <button class="btn primary wide" id="save">Save</button>`,
+      <button class="btn primary wide" id="save">Save</button>
+      <button class="btn ghost wide" id="past">Add past periods</button>`,
     onMount(el, close) {
       el.querySelector('#save').onclick = () => {
         const f = formData(el);
@@ -155,6 +156,43 @@ function pillSettings() {
           if (ps) { if (f.skip) st.pill.skipBreaks[ps] = true; else delete st.pill.skipBreaks[ps]; }
         });
         close(); toast('Saved');
+      };
+      el.querySelector('#past').onclick = () => { close(); setTimeout(pastPeriodsSheet, 250); };
+    },
+  });
+}
+
+// Paste period dates from another app. Adds to what is there; removes nothing.
+// One per line: YYYY-MM-DD..YYYY-MM-DD or a single YYYY-MM-DD.
+function pastPeriodsSheet() {
+  openSheet({
+    title: 'Add past periods',
+    tall: true,
+    body: `
+      <p class="muted small">Paste dates, one period per line: <b>YYYY-MM-DD..YYYY-MM-DD</b>, or a single day. Days are added to your period days; nothing else changes.</p>
+      <label class="field"><span>Dates</span><textarea name="dates" rows="12" placeholder="YYYY-MM-DD..YYYY-MM-DD"></textarea></label>
+      <p class="result" id="res"></p>
+      <button class="btn primary wide" id="go">Add</button>`,
+    onMount(el, close) {
+      const parse = () => {
+        const days = new Set(); let bad = 0;
+        for (const line of el.querySelector('[name=dates]').value.split(/\n/)) {
+          const t = line.trim(); if (!t) continue;
+          const m = /^(\d{4}-\d{2}-\d{2})(?:\s*(?:\.\.|–|-|to)\s*(\d{4}-\d{2}-\d{2}))?$/.exec(t);
+          if (!m) { bad++; continue; }
+          const a = fromKey(m[1]), b = fromKey(m[2] || m[1]);
+          if (isNaN(a) || isNaN(b) || b < a || daysBetween(a, b) > 20) { bad++; continue; }
+          for (let d = a; d <= b; d = addDays(d, 1)) days.add(dayKey(d));
+        }
+        el.querySelector('#res').textContent = `${days.size} days found${bad ? `, ${bad} lines not understood` : ''}`;
+        return days;
+      };
+      el.querySelector('[name=dates]').oninput = parse;
+      el.querySelector('#go').onclick = () => {
+        const days = parse();
+        if (!days.size) return;
+        mutate((st) => { days.forEach((k) => { st.period[k] = true; }); });
+        close(); toast(`${days.size} period days added`);
       };
     },
   });

@@ -296,3 +296,15 @@ textarea { resize: vertical; }
 .mode-week .blk b { white-space: normal; word-break: break-word; font-size: 10.5px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .mode-week .blk small { display: none; }
 .course.past { opacity: .5; }
+
+/* deadline: a glowing line with a flag, louder than any block */
+.blk.k-deadline { background: linear-gradient(to bottom, transparent 0, color-mix(in srgb, var(--c) 28%, transparent) 100%); border: 0; border-radius: 0; padding: 0; overflow: visible; z-index: 7; color: #120e15; }
+.blk.k-deadline::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -2px; height: 4px; border-radius: 4px; background: var(--c); box-shadow: 0 0 8px var(--c), 0 0 18px var(--c), 0 0 30px color-mix(in srgb, var(--c) 60%, transparent); }
+.blk.k-deadline .dl-flag { position: absolute; left: 2px; right: 2px; bottom: 4px; background: var(--c); border-radius: 6px 6px 6px 0; padding: 2px 5px; display: block; box-shadow: 0 0 12px color-mix(in srgb, var(--c) 70%, transparent); }
+.blk.k-deadline .dl-flag b { color: #120e15; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; }
+.blk.k-deadline .dl-flag small { color: #120e15; opacity: .85; font-weight: 700; }
+.blk.k-deadline.done { opacity: .35; }
+.mode-week .blk.k-deadline .dl-flag b { font-size: 9.5px; }
+.mode-week .blk.k-deadline .dl-flag small { display: block; font-size: 9.5px; }
+.mo-evs i.dl { background: var(--c); color: #120e15; font-weight: 800; box-shadow: 0 0 6px var(--c); }
+.seg-opt span { padding: 0 6px; }

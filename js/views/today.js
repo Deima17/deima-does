@@ -92,7 +92,7 @@ export function toggleItem(key, items) {
       const st = w && w.subtasks.find((x) => x.id === it.ref.sub.id); if (st) st.done = !st.done;
     }
   });
-  if (it.kind === 'wish' || it.kind === 'deadline') toast('Done', { label: 'Undo', run: () => mutate((s) => { const w = s.wishes.find((x) => x.id === it.ref.id); if (w) w.done = false; }) });
+  if (!key.startsWith('ev:') && (it.kind === 'wish' || it.kind === 'deadline')) toast('Done', { label: 'Undo', run: () => mutate((s) => { const w = s.wishes.find((x) => x.id === it.ref.id); if (w) w.done = false; }) });
   if (it.kind === 'subtask') toast('Done', { label: 'Undo', run: () => mutate((s) => { const w = s.wishes.find((x) => x.id === it.ref.wish.id); const st = w && w.subtasks.find((x) => x.id === it.ref.sub.id); if (st) st.done = false; }) });
 }
 

@@ -144,7 +144,15 @@ function fillCol(col) {
   const k = col.dataset.day;
   const d0 = fromKey(k).getTime();
   let html = '';
-  for (const { e, lane, lanes } of layout(eventsOn(k))) {
+  const all = eventsOn(k);
+  for (const e of all.filter((x) => x.kind === 'deadline')) {
+    const c = category(e.catId);
+    const top = (e.start - d0) / HOUR * H;
+    html += `<div class="blk k-deadline ${e.done ? 'done' : ''} ${selected === e.id ? 'sel' : ''}" data-id="${e.id}" style="top:${top - 70}px;height:84px;left:0;width:100%;--c:${c ? c.color : '#FF4D4D'}">
+      <span class="dl-flag"><b>${esc(e.title)}</b><small>${fmtTime(e.start)}</small></span>
+    </div>`;
+  }
+  for (const { e, lane, lanes } of layout(all.filter((x) => x.kind !== 'deadline'))) {
     const top = Math.max(0, (e.start - d0) / HOUR * H);
     const bot = Math.min(24 * H, (e.end - d0) / HOUR * H);
     const c = category(e.catId);
@@ -174,7 +182,7 @@ function fillMonth(s) {
     const evs = inM ? eventsOn(k) : [];
     html += `<button class="mo-day ${inM ? '' : 'out'} ${k === todayK ? 'today' : ''}" data-goday="${k}">
       <b>${d.getDate()}</b>
-      <span class="mo-evs">${evs.slice(0, 3).map((e) => { const c = category(e.catId); const col = e.kind === 'workout' ? '#39FF88' : (e.importance && IMPORTANCE[e.importance]) || (c ? c.color : '#9a93a6'); return `<i style="--c:${col}">${esc(e.kind === 'workout' ? workoutName(e) : e.title)}</i>`; }).join('')}${evs.length > 3 ? `<i class="more">+${evs.length - 3}</i>` : ''}</span>
+      <span class="mo-evs">${evs.slice(0, 3).map((e) => { const c = category(e.catId); const col = e.kind === 'workout' ? '#39FF88' : (e.importance && IMPORTANCE[e.importance]) || (c ? c.color : '#9a93a6'); return `<i class="${e.kind === 'deadline' ? 'dl' : ''}" style="--c:${e.kind === 'deadline' ? (c ? c.color : '#FF4D4D') : col}">${e.kind === 'deadline' ? '⚑ ' : ''}${esc(e.kind === 'workout' ? workoutName(e) : e.title)}</i>`; }).join('')}${evs.length > 3 ? `<i class="more">+${evs.length - 3}</i>` : ''}</span>
     </button>`;
   }
   s.innerHTML = html + '</div>';
@@ -314,11 +322,11 @@ function attachGestures() {
 function redrawEvent() { updatePlan(); }
 
 // ---------- sheets ----------
-function catChips(selectedId) {
+function catChips(selectedId, name = 'catId') {
   const cats = get().categories.filter((c) => !isPast(c) || c.id === selectedId);
   return `<div class="chips" role="radiogroup">${cats.map((c) => `
-    <label class="chip" style="--c:${c.color}"><input type="radio" name="catId" value="${c.id}" ${c.id === selectedId ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}
-    <button type="button" class="chip add" id="newcat">${icon('plus', 14)} New</button></div>`;
+    <label class="chip" style="--c:${c.color}"><input type="radio" name="${name}" value="${c.id}" ${c.id === selectedId ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}
+    ${name === 'catId' ? `<button type="button" class="chip add" id="newcat">` : '<span hidden>'}${icon('plus', 14)} New${name === 'catId' ? '</button>' : '</span>'}</div>`;
 }
 
 export function addEventSheet(day, startMin = 9 * 60) {
@@ -327,7 +335,7 @@ export function addEventSheet(day, startMin = 9 * 60) {
   openSheet({
     title: `Add · ${wdName(day)} ${day.getDate()} ${monthName(day).slice(0, 3)}`,
     body: `
-      ${segmented('what', [['cat', 'Course / project'], ['task', 'New task'], ['workout', 'Workout']], s.categories.length ? 'cat' : 'task')}
+      ${segmented('what', [['cat', 'Course'], ['task', 'Task'], ['workout', 'Workout'], ['deadline', 'Deadline']], s.categories.length ? 'cat' : 'task')}
       <div class="pane" data-pane="cat">
         ${catChips(null)}
         ${segmented('kind', [['study', 'Study block'], ['lecture', 'Lecture'], ['other', 'Other']], 'study')}
@@ -340,10 +348,14 @@ export function addEventSheet(day, startMin = 9 * 60) {
         ${types.length ? `<label class="field"><span>Type</span><select name="typeId">${types.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></label>` : ''}
         <label class="field"><span>${types.length ? 'Or a new type' : 'Type (first time: create it)'}</span><input name="newType" placeholder="e.g. Pilates 30 min"></label>
       </div>
+      <div class="pane" data-pane="deadline">
+        <label class="field"><span>What is due</span><input name="dlTitle" placeholder="e.g. Assignment 2"></label>
+        <div class="field"><span>Course / project (optional, gives the colour)</span>${catChips(null, 'dlCat')}</div>
+      </div>
       <div class="row3">
         <label class="field"><span>Day</span><input type="date" name="date" value="${dayKey(day)}"></label>
-        <label class="field"><span>Start</span><input type="time" name="start" step="900" value="${hmFromMin(startMin)}"></label>
-        <label class="field"><span>End</span><input type="time" name="end" step="900" value="${hmFromMin(Math.min(23 * 60 + 45, startMin + 60))}"></label>
+        <label class="field"><span id="startl">Start</span><input type="time" name="start" step="300" value="${hmFromMin(startMin)}"></label>
+        <label class="field" id="endf"><span>End</span><input type="time" name="end" step="900" value="${hmFromMin(Math.min(23 * 60 + 45, startMin + 60))}"></label>
       </div>
       <label class="field"><span>Notes / link</span><textarea name="notes" rows="2" placeholder="Optional, e.g. a YouTube link"></textarea></label>
       <button class="btn primary wide" id="save">Add to plan</button>`,
@@ -351,6 +363,8 @@ export function addEventSheet(day, startMin = 9 * 60) {
       const showPane = () => {
         const w = el.querySelector('input[name=what]:checked').value;
         el.querySelectorAll('.pane').forEach((p) => (p.hidden = p.dataset.pane !== w));
+        el.querySelector('#endf').hidden = w === 'deadline';
+        el.querySelector('#startl').textContent = w === 'deadline' ? 'Due at' : 'Start';
       };
       el.querySelectorAll('input[name=what]').forEach((r) => (r.onchange = showPane));
       showPane();
@@ -368,6 +382,9 @@ export function addEventSheet(day, startMin = 9 * 60) {
         } else if (f.what === 'task') {
           if (!f.title.trim()) return toast('Give it a title');
           Object.assign(ev, { kind: 'task', title: f.title.trim(), importance: f.importance || '' });
+        } else if (f.what === 'deadline') {
+          if (!f.dlTitle.trim()) return toast('Say what is due');
+          Object.assign(ev, { kind: 'deadline', title: f.dlTitle.trim(), catId: f.dlCat || '', end: start + MIN });
         } else {
           let typeId = f.typeId;
           mutate((s2) => {
@@ -402,20 +419,22 @@ export function editEventSheet(id) {
   const e = s.events.find((x) => x.id === id);
   if (!e) return;
   const isWorkout = e.kind === 'workout';
+  const isDl = e.kind === 'deadline';
   const showImp = e.kind === 'task' || e.kind === 'other';
   openSheet({
-    title: isWorkout ? 'Workout' : 'Edit block',
+    title: isWorkout ? 'Workout' : isDl ? 'Deadline' : 'Edit block',
     body: `
       ${isWorkout ? `<label class="field"><span>Type</span><select name="typeId">${s.workoutTypes.map((t) => `<option value="${t.id}" ${t.id === e.typeId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>`
       : `<label class="field"><span>Title</span><input name="title" value="${esc(e.title)}"></label>`}
       ${!isWorkout && e.kind !== 'task' ? `<div class="field"><span>Course / project</span>${catChips(e.catId)}</div>` : ''}
-      ${!isWorkout ? segmented('kind', [['study', 'Study'], ['lecture', 'Lecture'], ['task', 'Task'], ['other', 'Other']], e.kind) : ''}
+      ${!isWorkout && !isDl ? segmented('kind', [['study', 'Study'], ['lecture', 'Lecture'], ['task', 'Task'], ['other', 'Other']], e.kind) : ''}
       ${showImp ? `<div class="field"><span>Importance</span>${importancePicker(e.importance)}</div>` : ''}
       <div class="row3">
         <label class="field"><span>Day</span><input type="date" name="date" value="${dayKey(e.start)}"></label>
-        <label class="field"><span>Start</span><input type="time" name="start" step="900" value="${fmtTime(e.start)}"></label>
-        <label class="field"><span>End</span><input type="time" name="end" step="900" value="${fmtTime(e.end)}"></label>
+        <label class="field"><span>${isDl ? 'Due at' : 'Start'}</span><input type="time" name="start" step="300" value="${fmtTime(e.start)}"></label>
+        ${isDl ? '' : `<label class="field"><span>End</span><input type="time" name="end" step="900" value="${fmtTime(e.end)}"></label>`}
       </div>
+      ${isDl ? `<label class="check-line"><input type="checkbox" name="done" ${e.done ? 'checked' : ''}> Handed in</label>` : ''}
       ${e.kind === 'lecture' ? `<label class="field"><span>Location</span><input name="location" value="${esc(e.location || '')}"></label>` : ''}
       <label class="field"><span>Notes / link</span><textarea name="notes" rows="2">${esc(e.notes || '')}</textarea></label>
       ${linkify(e.notes)}
@@ -433,11 +452,12 @@ export function editEventSheet(id) {
       el.querySelector('#save').onclick = () => {
         const f = formData(el);
         const d = fromKey(f.date).getTime();
-        let start = d + parseHM(f.start) * MIN, end = d + parseHM(f.end) * MIN;
+        let start = d + parseHM(f.start) * MIN, end = isDl ? start + MIN : d + parseHM(f.end) * MIN;
         if (end <= start) end = start + HOUR;
         mutate((s2) => {
           const x = s2.events.find((y) => y.id === id);
           Object.assign(x, { start, end, notes: f.notes });
+          if (isDl) { x.title = f.title.trim() || x.title; x.catId = f.catId || ''; x.done = !!f.done; return; }
           if (isWorkout) x.typeId = f.typeId;
           else {
             x.title = f.title.trim() || x.title;

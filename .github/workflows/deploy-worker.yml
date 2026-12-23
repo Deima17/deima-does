@@ -37,6 +37,8 @@ jobs:
           if ! npx wrangler deploy 2>&1 | tee deploy.log; then
             echo "### Deploy failed" >> $GITHUB_STEP_SUMMARY
             if grep -q "Authentication\|Authorization" deploy.log; then
+              L=${#CLOUDFLARE_API_TOKEN}; OK=no; [[ "$CLOUDFLARE_API_TOKEN" =~ ^[A-Za-z0-9_-]+$ ]] && OK=yes
+              echo "Saved token: $L characters, only letters/digits/-/_: $OK (a real API token is about 40 characters, yes)." >> $GITHUB_STEP_SUMMARY
               echo "Cloudflare refused the API token. Create a new token with the 'Edit Cloudflare Workers' template and paste it again as CLOUDFLARE_API_TOKEN." >> $GITHUB_STEP_SUMMARY
             fi
             if grep -qi "subdomain" deploy.log; then

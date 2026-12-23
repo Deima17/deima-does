@@ -103,7 +103,8 @@ function daySheet(k) {
     title: fmtDateLong(d),
     tall: true,
     body: `
-      ${ph === 'active' ? `<label class="check-line big"><input type="checkbox" name="pill" ${s.pillLog[k] ? 'checked' : ''}> Pill taken</label>` : ph === 'break' ? '<p class="muted">Pill break day</p>' : ''}
+      ${k <= dayKey(new Date()) || ph === 'active' ? `<label class="check-line big"><input type="checkbox" name="pill" ${s.pillLog[k] ? 'checked' : ''}> Pill taken</label>` : ''}
+      ${ph === 'break' ? '<p class="muted">Planned pill break day</p>' : ''}
       <label class="check-line big"><input type="checkbox" name="period" ${s.period[k] ? 'checked' : ''}> Real period day</label>
       <div class="field"><span>Tags</span><div class="chips">${BODY_TAGS.map((t) => `<label class="chip"><input type="checkbox" name="tag_${t.id}" ${tags.includes(t.id) ? 'checked' : ''}><span>${esc(t.label)}</span></label>`).join('')}</div></div>
       <div class="field"><span>Emotions (0 = none)</span>
@@ -116,6 +117,7 @@ function daySheet(k) {
         const f = formData(el);
         mutate((st) => {
           if (f.pill) st.pillLog[k] = true; else delete st.pillLog[k];
+          if (f.pill) movePackStart(st, k);
           if (f.period) st.period[k] = true; else delete st.period[k];
           const t = BODY_TAGS.filter((x) => f['tag_' + x.id]).map((x) => x.id);
           if (t.length) st.tags[k] = t; else delete st.tags[k];
@@ -156,4 +158,16 @@ function pillSettings() {
       };
     },
   });
+}
+
+// Logging a pill before the current pack start means the pack began earlier:
+// move the start back to the first day of that run of taken pills.
+export function movePackStart(st, k) {
+  if (k >= st.pill.packStart) return;
+  let d = fromKey(k);
+  while (st.pillLog[dayKey(addDays(d, -1))] && daysBetween(addDays(d, -1), fromKey(st.pill.packStart)) < (st.pill.active || 21)) d = addDays(d, -1);
+  // Only when the run reaches the current pack (no gap between them).
+  let gap = false;
+  for (let x = fromKey(k); dayKey(x) < st.pill.packStart; x = addDays(x, 1)) if (!st.pillLog[dayKey(x)]) { gap = true; break; }
+  if (!gap) st.pill.packStart = dayKey(d);
 }

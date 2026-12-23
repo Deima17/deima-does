@@ -1,5 +1,5 @@
 // Service worker: offline cache, push notifications and their buttons.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'deima-' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',

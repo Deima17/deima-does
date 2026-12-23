@@ -1,5 +1,5 @@
 // Derived data: today's list, pill cycle, study gaps, missed wishes, reminders.
-import { get, category } from './store.js';
+import { get, category, isCurrent } from './store.js';
 import { dayKey, fromKey, startOfDay, addDays, daysBetween, parseHM, atMinutes, MIN, DAY, fmtTime } from './util.js';
 
 // ---------- Pill cycle ----------
@@ -129,7 +129,7 @@ export function studyGaps(limitDays = 5) {
   const s = get();
   const today = startOfDay(new Date());
   const gaps = [];
-  for (const c of s.categories.filter((c) => c.kind === 'course')) {
+  for (const c of s.categories.filter((c) => c.kind === 'course' && isCurrent(c))) {
     const days = [...new Set(s.events
       .filter((e) => e.catId === c.id && e.kind === 'study' && !(e.reality && e.reality.doneMin === 0))
       .map((e) => dayKey(e.start)))].sort();

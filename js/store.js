@@ -94,6 +94,16 @@ export function exportJSON() {
 }
 
 export function category(id) { return state.categories.find((c) => c.id === id); }
+// A course is current when today is inside its period (or it has no period).
+export function isCurrent(c, day = new Date()) {
+  const k = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  return (!c.from || c.from <= k) && (!c.to || c.to >= k);
+}
+export function isPast(c, day = new Date()) {
+  const k = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  return !!c.to && c.to < k;
+}
+
 export function addCategory(name, kind = 'course') {
   const c = { id: uid(), name, kind, color: PALETTE[state.categories.length % PALETTE.length] };
   state.categories.push(c);

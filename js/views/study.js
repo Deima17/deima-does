@@ -1,5 +1,5 @@
 // Study: courses with hours, gap warnings, reality check, lecture import.
-import { get, mutate, category } from '../store.js';
+import { get, mutate, category, isPast } from '../store.js';
 import { studyStats, pastStudySessions, plannedMin, doneMin, studyGaps } from '../logic.js';
 import { esc, icon, uid, fmtHM, fmtDate, fmtTime, parseHM, startOfDay, MIN, PALETTE, daysBetween, dayKey, fromKey } from '../util.js';
 import { openSheet, formData, segmented, toast } from '../ui.js';
@@ -15,12 +15,13 @@ export function renderStudy(root, params = {}) {
   <header class="top"><h1>Study</h1><button class="icon-btn add big" id="add" aria-label="New course or project">${icon('plus', 24)}</button></header>
   ${gaps.map((g) => `<div class="banner warn"><span class="dot" style="background:${g.cat.color}"></span><p><b>${esc(g.cat.name)}</b>: ${g.days}-day gap.</p><button class="icon-btn" data-dismiss="${esc(g.key)}" aria-label="Dismiss forever">${icon('x', 18)}</button></div>`).join('')}
   <ul class="list courses">
-    ${s.categories.length ? s.categories.map((c) => {
+    ${s.categories.length ? [...s.categories].sort((a, b) => isPast(a) - isPast(b) || String(a.from || '').localeCompare(String(b.from || ''))).map((c) => {
       const st = studyStats(c.id);
       const since = st.last ? daysBetween(st.last, new Date()) : null;
-      return `<li class="course" style="--c:${c.color}">
+      return `<li class="course ${isPast(c) ? 'past' : ''}" style="--c:${c.color}">
         <a class="grow" href="#/study/${c.id}">
           <span class="row"><span class="dot"></span><b>${esc(c.name)}</b>${c.resit ? '<span class="tag">resit</span>' : ''}<span class="tag dim">${esc((KINDS.find((k) => k[0] === c.kind) || [, ''])[1])}</span></span>
+          ${c.from || c.to ? `<small>${c.from ? esc(fmtDate(fromKey(c.from))) : '…'} – ${c.to ? esc(fmtDate(fromKey(c.to))) : '…'}${isPast(c) ? ' · ended' : ''}</small>` : ''}
           <span class="stat-row small">
             <span><b>${fmtHM(st.done)}</b><small>done</small></span>
             <span><b>${fmtHM(st.future)}</b><small>planned ahead</small></span>
@@ -59,6 +60,11 @@ function catSheet(id) {
     body: `
       <label class="field"><span>Name</span><input name="name" value="${esc(c.name)}" ${id ? '' : 'autofocus'} placeholder="e.g. Statistics II"></label>
       ${segmented('kind', KINDS, c.kind)}
+      <div class="row2">
+        <label class="field"><span>Period starts</span><input type="date" name="from" value="${esc(c.from || '')}"></label>
+        <label class="field"><span>Period ends</span><input type="date" name="to" value="${esc(c.to || '')}"></label>
+      </div>
+      <p class="muted small">Optional. After the end date the course stops showing gap warnings and leaves the add list. Its hours stay.</p>
       <label class="check-line"><input type="checkbox" name="resit" ${c.resit ? 'checked' : ''}> Resit (no lectures, practice only)</label>
       <div class="field"><span>Colour</span><div class="swatches">${PALETTE.map((p) => `<label class="sw" style="--c:${p}"><input type="radio" name="color" value="${p}" ${p === c.color ? 'checked' : ''}><span></span></label>`).join('')}
       <label class="sw custom"><input type="color" name="custom" value="${c.color}"></label></div></div>
@@ -70,8 +76,8 @@ function catSheet(id) {
         if (!f.name.trim()) return;
         const color = f.color || f.custom;
         mutate((s) => {
-          if (id) Object.assign(s.categories.find((x) => x.id === id), { name: f.name.trim(), kind: f.kind, resit: f.resit, color });
-          else s.categories.push({ id: uid(), name: f.name.trim(), kind: f.kind, resit: f.resit, color });
+          if (id) Object.assign(s.categories.find((x) => x.id === id), { name: f.name.trim(), kind: f.kind, resit: f.resit, color, from: f.from, to: f.to });
+          else s.categories.push({ id: uid(), name: f.name.trim(), kind: f.kind, resit: f.resit, color, from: f.from, to: f.to });
         });
         close();
       };

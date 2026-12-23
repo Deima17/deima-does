@@ -295,3 +295,4 @@ textarea { resize: vertical; }
 .mode-week .blk { padding: 3px 3px; }
 .mode-week .blk b { white-space: normal; word-break: break-word; font-size: 10.5px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 .mode-week .blk small { display: none; }
+.course.past { opacity: .5; }

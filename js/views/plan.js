@@ -1,6 +1,6 @@
 // Plan: calendar like Google Calendar. Week (default), Day, Month.
 // Vertical scroll is continuous: up = past, down = future.
-import { get, mutate, canUndo, undo, category, addCategory } from '../store.js';
+import { get, mutate, canUndo, undo, category, addCategory, isPast } from '../store.js';
 import { workoutName, pillPhase } from '../logic.js';
 import {
   esc, icon, dayKey, fromKey, startOfDay, startOfWeek, startOfMonth, addDays, addMonths, sameDay,
@@ -315,7 +315,7 @@ function redrawEvent() { updatePlan(); }
 
 // ---------- sheets ----------
 function catChips(selectedId) {
-  const cats = get().categories;
+  const cats = get().categories.filter((c) => !isPast(c) || c.id === selectedId);
   return `<div class="chips" role="radiogroup">${cats.map((c) => `
     <label class="chip" style="--c:${c.color}"><input type="radio" name="catId" value="${c.id}" ${c.id === selectedId ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}
     <button type="button" class="chip add" id="newcat">${icon('plus', 14)} New</button></div>`;

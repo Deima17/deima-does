@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['worker/**']
+    paths: ['worker/**', '.github/workflows/deploy-worker.yml']
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check secrets
         env:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -20,16 +20,30 @@ jobs:
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Settings > Secrets and variables > Actions."
             exit 1
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Deploy
         working-directory: worker
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -o pipefail
+          # Strip spaces or line breaks that sneak in when a secret is pasted.
+          export CLOUDFLARE_API_TOKEN="$(printf '%s' "$T" | tr -d '[:space:]')"
+          export CLOUDFLARE_ACCOUNT_ID="$(printf '%s' "$A" | tr -d '[:space:]')"
           npm install --no-audit --no-fund
-          npx wrangler deploy | tee deploy.log
+          if ! npx wrangler deploy 2>&1 | tee deploy.log; then
+            echo "### Deploy failed" >> $GITHUB_STEP_SUMMARY
+            if grep -q "Authentication\|Authorization" deploy.log; then
+              echo "Cloudflare refused the API token. Create a new token with the 'Edit Cloudflare Workers' template and paste it again as CLOUDFLARE_API_TOKEN." >> $GITHUB_STEP_SUMMARY
+            fi
+            if grep -qi "subdomain" deploy.log; then
+              echo "Open dash.cloudflare.com > Workers & Pages once to create your free workers.dev subdomain, then run this again." >> $GITHUB_STEP_SUMMARY
+            fi
+            exit 1
+          fi
+          URL=$(grep -o 'https://[^ ]*workers\.dev' deploy.log | head -1)
           echo "### Server address" >> $GITHUB_STEP_SUMMARY
-          grep -o 'https://[^ ]*workers.dev' deploy.log | head -1 >> $GITHUB_STEP_SUMMARY || true
+          echo "\`$URL\`" >> $GITHUB_STEP_SUMMARY

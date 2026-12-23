@@ -145,7 +145,8 @@ function pillSettings() {
       ${ps ? `<label class="check-line"><input type="checkbox" name="skip" ${s.pill.skipBreaks[ps] ? 'checked' : ''}> Skip the break after this pack (start the next pack right away)</label>` : ''}
       <label class="check-line"><input type="checkbox" name="pillOn" ${s.settings.pillOn ? 'checked' : ''}> Daily reminder notification</label>
       <button class="btn primary wide" id="save">Save</button>
-      <button class="btn ghost wide" id="past">Add past periods</button>`,
+      <button class="btn ghost wide" id="past">Add past periods</button>
+      <button class="btn ghost wide" id="pastpill">Add past pill days</button>`,
     onMount(el, close) {
       el.querySelector('#save').onclick = () => {
         const f = formData(el);
@@ -157,19 +158,21 @@ function pillSettings() {
         });
         close(); toast('Saved');
       };
-      el.querySelector('#past').onclick = () => { close(); setTimeout(pastPeriodsSheet, 250); };
+      el.querySelector('#past').onclick = () => { close(); setTimeout(() => pastSheet('period'), 250); };
+      el.querySelector('#pastpill').onclick = () => { close(); setTimeout(() => pastSheet('pill'), 250); };
     },
   });
 }
 
 // Paste period dates from another app. Adds to what is there; removes nothing.
 // One per line: YYYY-MM-DD..YYYY-MM-DD or a single YYYY-MM-DD.
-function pastPeriodsSheet() {
+function pastSheet(kind) {
+  const pill = kind === 'pill';
   openSheet({
-    title: 'Add past periods',
+    title: pill ? 'Add past pill days' : 'Add past periods',
     tall: true,
     body: `
-      <p class="muted small">Paste dates, one period per line: <b>YYYY-MM-DD..YYYY-MM-DD</b>, or a single day. Days are added to your period days; nothing else changes.</p>
+      <p class="muted small">Paste dates, one range per line: <b>YYYY-MM-DD..YYYY-MM-DD</b>, or a single day. Days are added as ${pill ? 'pill taken' : 'period days'}; nothing else changes.</p>
       <label class="field"><span>Dates</span><textarea name="dates" rows="12" placeholder="YYYY-MM-DD..YYYY-MM-DD"></textarea></label>
       <p class="result" id="res"></p>
       <button class="btn primary wide" id="go">Add</button>`,
@@ -181,7 +184,7 @@ function pastPeriodsSheet() {
           const m = /^(\d{4}-\d{2}-\d{2})(?:\s*(?:\.\.|–|-|to)\s*(\d{4}-\d{2}-\d{2}))?$/.exec(t);
           if (!m) { bad++; continue; }
           const a = fromKey(m[1]), b = fromKey(m[2] || m[1]);
-          if (isNaN(a) || isNaN(b) || b < a || daysBetween(a, b) > 20) { bad++; continue; }
+          if (isNaN(a) || isNaN(b) || b < a || daysBetween(a, b) > (pill ? 120 : 20)) { bad++; continue; }
           for (let d = a; d <= b; d = addDays(d, 1)) days.add(dayKey(d));
         }
         el.querySelector('#res').textContent = `${days.size} days found${bad ? `, ${bad} lines not understood` : ''}`;
@@ -191,8 +194,11 @@ function pastPeriodsSheet() {
       el.querySelector('#go').onclick = () => {
         const days = parse();
         if (!days.size) return;
-        mutate((st) => { days.forEach((k) => { st.period[k] = true; }); });
-        close(); toast(`${days.size} period days added`);
+        mutate((st) => {
+          days.forEach((k) => { if (pill) st.pillLog[k] = true; else st.period[k] = true; });
+          if (pill) syncPackStart(st);
+        });
+        close(); toast(`${days.size} ${pill ? 'pill' : 'period'} days added`);
       };
     },
   });
@@ -208,4 +214,16 @@ export function movePackStart(st, k) {
   let gap = false;
   for (let x = fromKey(k); dayKey(x) < st.pill.packStart; x = addDays(x, 1)) if (!st.pillLog[dayKey(x)]) { gap = true; break; }
   if (!gap) st.pill.packStart = dayKey(d);
+}
+
+// After importing pill days: the current pack starts where the latest run of
+// taken days (ending today or yesterday) begins, at most one pack long.
+function syncPackStart(st) {
+  const today = new Date();
+  let end = st.pillLog[dayKey(today)] ? today : st.pillLog[dayKey(addDays(today, -1))] ? addDays(today, -1) : null;
+  if (!end) return;
+  let d = end;
+  const max = st.pill.active || 21;
+  while (st.pillLog[dayKey(addDays(d, -1))] && daysBetween(addDays(d, -1), end) < max) d = addDays(d, -1);
+  st.pill.packStart = dayKey(d);
 }
